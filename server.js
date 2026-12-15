@@ -9,9 +9,9 @@ app.use(express.json({ limit: '15mb' }));
 function extrairImagemBase64(linha) {
   const candidatos = [
     linha.imagem_base64,
+    linha.foto,
     linha.imagem,
     linha.imagem_blob,
-    linha.foto,
     linha.banner,
   ];
 
@@ -40,9 +40,9 @@ function extrairImagemBase64(linha) {
 function formatarEmpresa(linha) {
   const imagemBase64 = extrairImagemBase64(linha);
   const {
+    foto,
     imagem,
     imagem_blob,
-    foto,
     banner,
     ...resto
   } = linha;
@@ -81,32 +81,24 @@ app.get('/api/empresas', async (req, res) => {
 app.put('/api/empresas/:id/banner', async (req, res) => {
   try {
     const { id } = req.params;
-    const { imagem_url, imagem_base64 } = req.body;
+    const { imagem_base64 } = req.body;
 
-    if (typeof imagem_base64 === 'string' && imagem_base64.trim().length > 0) {
-      const limpa = imagem_base64.trim().startsWith('data:image')
-        ? imagem_base64.trim().slice(imagem_base64.trim().indexOf(',') + 1)
-        : imagem_base64.trim();
-      const bufferImagem = Buffer.from(limpa, 'base64');
-
-      await db.query(
-        'UPDATE tbl_empresas SET imagem = ? WHERE id = ?',
-        [bufferImagem, id]
-      );
-
-      return res.json({ ok: true, id, salvo: 'mediumblob' });
+    if (typeof imagem_base64 !== 'string' || imagem_base64.trim().length === 0) {
+      return res.status(400).json({ erro: 'Informe imagem_base64' });
     }
 
-    if (!imagem_url || typeof imagem_url !== 'string') {
-      return res.status(400).json({ erro: 'Informe imagem_url ou imagem_base64' });
-    }
+    const texto = imagem_base64.trim();
+    const limpa = texto.startsWith('data:image') && texto.indexOf(',') !== -1
+      ? texto.slice(texto.indexOf(',') + 1)
+      : texto;
+    const bufferImagem = Buffer.from(limpa, 'base64');
 
     await db.query(
-      'UPDATE tbl_empresas SET imagem_url = ? WHERE id = ?',
-      [imagem_url.trim(), id]
+      'UPDATE tbl_empresas SET foto = ? WHERE id = ?',
+      [bufferImagem, id]
     );
 
-    res.json({ ok: true, id, imagem_url: imagem_url.trim() });
+    res.json({ ok: true, id, salvo: 'foto_mediumblob' });
   } catch (erro) {
     res.status(500).json({ erro: 'Erro ao atualizar banner', detalhes: erro.message });
   }
